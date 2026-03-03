@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RC ROBOT — CONTROL INTERFACE</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10; --panel: #0d1520; --border: #1a2f45;
+    --accent: #00e5ff; --accent2: #ff6b00; --accent3: #39ff14;
+    --text: #c8dde8; --dim: #3a5060; --danger: #ff2244;
+    --glow: 0 0 12px #00e5ff88, 0 0 30px #00e5ff33;
+    --glow-btn: 0 0 8px #00e5ff99;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Share Tech Mono',monospace; min-height:100vh; display:flex; flex-direction:column;
+    background-image:radial-gradient(ellipse at 20% 50%,#001a2e44,transparent 60%),radial-gradient(ellipse at 80% 20%,#002a1a33,transparent 50%); }
+  body::before { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.08) 2px,rgba(0,0,0,.08) 4px); pointer-events:none; z-index:1000; }
+
+  .header { display:flex; align-items:center; justify-content:space-between; padding:14px 28px; border-bottom:1px solid var(--border); background:rgba(13,21,32,.95); position:relative; }
+  .header::after { content:''; position:absolute; bottom:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--accent),transparent); opacity:.5; }
+  .logo { font-family:'Orbitron',monospace; font-weight:900; font-size:1.3rem; letter-spacing:.15em; color:var(--accent); text-shadow:var(--glow); }
+  .logo span { color:var(--accent2); }
+  .header-right { display:flex; align-items:center; gap:18px; }
+  .ip-row { display:flex; align-items:center; gap:8px; }
+  .ip-label { font-size:.6rem; color:var(--dim); letter-spacing:.1em; }
+  .ip-input { background:#060e18; border:1px solid var(--border); color:var(--accent); font-family:'Share Tech Mono',monospace; font-size:.75rem; padding:5px 10px; border-radius:4px; outline:none; width:145px; }
+  .ip-input:focus { border-color:var(--accent); box-shadow:0 0 6px rgba(0,229,255,.3); }
+  .connect-btn { background:transparent; border:1px solid var(--accent); color:var(--accent); font-family:'Share Tech Mono',monospace; font-size:.65rem; padding:5px 12px; border-radius:4px; cursor:pointer; letter-spacing:.1em; transition:all .15s; }
+  .connect-btn:hover { background:rgba(0,229,255,.1); box-shadow:var(--glow-btn); }
+  .conn-status { display:flex; align-items:center; gap:6px; font-size:.65rem; letter-spacing:.08em; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--dim); transition:all .3s; }
+  .dot.online  { background:var(--accent3); box-shadow:0 0 6px var(--accent3); animation:pulse 2s infinite; }
+  .dot.offline { background:var(--danger); box-shadow:0 0 6px var(--danger); }
+  .dot.checking{ background:var(--accent2); box-shadow:0 0 6px var(--accent2); animation:pulse .5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+
+  .main { flex:1; display:grid; grid-template-columns:240px 1fr 240px; grid-template-rows:1fr auto; }
+  .panel { border:1px solid var(--border); background:var(--panel); }
+  .panel-label { font-size:.6rem; letter-spacing:.2em; color:var(--dim); text-transform:uppercase; padding:9px 14px 6px; border-bottom:1px solid var(--border); }
+
+  .left-panel { border-right:1px solid var(--border); border-top:1px solid var(--border); display:flex; flex-direction:column; }
+  .stat-block { padding:13px 16px; border-bottom:1px solid var(--border); }
+  .stat-label { font-size:.58rem; letter-spacing:.12em; color:var(--dim); margin-bottom:5px; }
+  .stat-value { font-family:'Orbitron',monospace; font-size:1.5rem; font-weight:700; color:var(--accent); text-shadow:var(--glow); line-height:1; }
+  .stat-unit { font-size:.6rem; color:var(--dim); margin-top:3px; }
+  .bar-graph { height:5px; background:var(--border); border-radius:3px; margin-top:7px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:3px; background:linear-gradient(90deg,var(--accent),var(--accent2)); box-shadow:0 0 8px var(--accent); transition:width .4s ease; }
+
+  .center-panel { border-top:1px solid var(--border); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:30px 20px; }
+  .direction-label { font-family:'Orbitron',monospace; font-size:.65rem; letter-spacing:.25em; color:var(--dim); margin-bottom:26px; }
+
+  .dpad { display:grid; grid-template-columns:80px 80px 80px; grid-template-rows:80px 80px 80px; gap:7px; }
+  .dpad-btn { background:#0a1825; border:1px solid var(--border); border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; color:var(--dim); font-family:'Share Tech Mono',monospace; font-size:.58rem; letter-spacing:.08em; position:relative; transition:all .08s ease; user-select:none; -webkit-user-select:none; }
+  .dpad-btn:hover { border-color:var(--accent); color:var(--accent); box-shadow:inset 0 0 15px rgba(0,229,255,.08),var(--glow-btn); }
+  .dpad-btn.active { background:rgba(0,229,255,.12); border-color:var(--accent); color:var(--accent); box-shadow:inset 0 0 20px rgba(0,229,255,.15),var(--glow-btn); transform:scale(.96); }
+  .dpad-btn .arrow { font-size:1.6rem; line-height:1; text-shadow:var(--glow); }
+  .dpad-btn.empty { background:transparent; border:1px solid transparent; cursor:default; pointer-events:none; }
+  .dpad-btn.center-btn { background:#060e18; border-color:var(--danger); color:var(--danger); font-size:.52rem; }
+  .dpad-btn.center-btn:hover { background:rgba(255,34,68,.1); box-shadow:0 0 12px rgba(255,34,68,.4); border-color:var(--danger); color:var(--danger); }
+  .dpad-btn.center-btn.active { background:rgba(255,34,68,.2); box-shadow:0 0 20px rgba(255,34,68,.5); }
+  .key-hint { position:absolute; bottom:3px; right:4px; font-size:.42rem; color:var(--dim); opacity:.6; background:rgba(0,0,0,.4); padding:1px 3px; border-radius:2px; }
+
+  .move-status { margin-top:26px; text-align:center; }
+  .move-label { font-size:.58rem; color:var(--dim); letter-spacing:.12em; margin-bottom:5px; }
+  .move-value { font-family:'Orbitron',monospace; font-size:1.05rem; font-weight:700; color:var(--accent3); text-shadow:0 0 10px var(--accent3); min-height:1.5em; letter-spacing:.08em; transition:all .15s ease; }
+
+  .speed-control { margin-top:22px; display:flex; align-items:center; gap:12px; }
+  .speed-label { font-size:.58rem; color:var(--dim); letter-spacing:.08em; }
+  .speed-slider { -webkit-appearance:none; appearance:none; width:130px; height:4px; background:var(--border); border-radius:2px; outline:none; }
+  .speed-slider::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px var(--accent); cursor:pointer; }
+  .speed-val { font-family:'Orbitron',monospace; font-size:.85rem; color:var(--accent); min-width:42px; }
+
+  .api-flash { margin-top:14px; font-size:.58rem; letter-spacing:.06em; min-height:1.2em; text-align:center; transition:all .2s; }
+  .api-flash.ok  { color:var(--accent3); }
+  .api-flash.err { color:var(--danger); }
+
+  .right-panel { border-left:1px solid var(--border); border-top:1px solid var(--border); display:flex; flex-direction:column; }
+  .net-block { padding:13px 16px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:10px; }
+  .net-row { display:flex; justify-content:space-between; align-items:center; font-size:.6rem; }
+  .net-key { color:var(--dim); letter-spacing:.1em; }
+  .net-val { font-family:'Orbitron',monospace; font-size:.85rem; color:var(--accent); }
+  .net-val.warn { color:var(--accent2); }
+  .net-val.err  { color:var(--danger); }
+
+  .log-block { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+  .log-content { flex:1; overflow-y:auto; padding:8px 12px; display:flex; flex-direction:column; gap:3px; scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
+  .log-entry { font-size:.58rem; letter-spacing:.04em; display:flex; gap:6px; opacity:.85; animation:fadeIn .2s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-3px)}to{opacity:.85} }
+  .log-time { color:var(--dim); min-width:56px; }
+  .log-msg { color:var(--text); }
+  .log-msg.ok   { color:var(--accent3); }
+  .log-msg.warn { color:var(--accent2); }
+  .log-msg.err  { color:var(--danger); }
+
+  .bottom-bar { grid-column:1/-1; border-top:1px solid var(--border); background:rgba(13,21,32,.95); display:flex; align-items:center; justify-content:space-between; padding:7px 20px; font-size:.58rem; color:var(--dim); letter-spacing:.06em; }
+  .bottom-bar span { display:flex; align-items:center; gap:6px; }
+
+  @media(max-width:860px) { .main{grid-template-columns:1fr} .left-panel,.right-panel{display:none} }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">RC<span>—</span>UNIT<span>.</span>07</div>
+  <div class="header-right">
+    <div class="ip-row">
+      <span class="ip-label">ESP32 IP</span>
+      <input class="ip-input" id="ip-input" type="text" value="192.168.1.100" placeholder="192.168.x.x" spellcheck="false">
+      <button class="connect-btn" onclick="testConnection()">CONNECT</button>
+    </div>
+    <div class="conn-status">
+      <div class="dot" id="conn-dot"></div>
+      <span id="conn-label">DISCONNECTED</span>
+    </div>
+    <span id="clock" style="font-size:.65rem;color:var(--dim)">--:--:--</span>
+  </div>
+</header>
+
+<main class="main">
+
+  <aside class="left-panel panel">
+    <div class="panel-label">// TELEMETRY</div>
+    <div class="stat-block">
+      <div class="stat-label">VELOCITY (sim)</div>
+      <div class="stat-value" id="velocity-val">0.0</div>
+      <div class="stat-unit">m/s</div>
+      <div class="bar-graph"><div class="bar-fill" id="vel-bar" style="width:0%"></div></div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-label">MOTOR SPEED</div>
+      <div class="stat-value" id="mspeed-val">70</div>
+      <div class="stat-unit">% power</div>
+      <div class="bar-graph"><div class="bar-fill" id="mspeed-bar" style="width:70%"></div></div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-label">COMMANDS SENT</div>
+      <div class="stat-value" id="cmd-count">0</div>
+      <div class="stat-unit">total</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-label">DISTANCE (sim)</div>
+      <div class="stat-value" id="dist-val">0.0</div>
+      <div class="stat-unit">meters</div>
+    </div>
+    <div class="stat-block" style="flex:1">
+      <div class="stat-label">ESP32 UPTIME</div>
+      <div class="stat-value" id="esp-uptime">—</div>
+      <div class="stat-unit">milliseconds</div>
+    </div>
+  </aside>
+
+  <section class="center-panel panel">
+    <div class="direction-label">— DIRECTIONAL CONTROL —</div>
+    <div class="dpad">
+      <div class="dpad-btn empty"></div>
+      <div class="dpad-btn" id="btn-fwd"   data-dir="forward">  <div class="arrow">▲</div><span>FWD</span>  <span class="key-hint">↑/W</span></div>
+      <div class="dpad-btn empty"></div>
+      <div class="dpad-btn" id="btn-left"  data-dir="left">     <div class="arrow">◀</div><span>LEFT</span> <span class="key-hint">←/A</span></div>
+      <div class="dpad-btn center-btn" id="btn-stop" data-dir="stop"><span style="font-size:1.1rem">⬛</span><span>STOP</span><span class="key-hint">Space</span></div>
+      <div class="dpad-btn" id="btn-right" data-dir="right">    <div class="arrow">▶</div><span>RIGHT</span><span class="key-hint">→/D</span></div>
+      <div class="dpad-btn empty"></div>
+      <div class="dpad-btn" id="btn-bwd"   data-dir="backward"> <div class="arrow">▼</div><span>REV</span>  <span class="key-hint">↓/S</span></div>
+      <div class="dpad-btn empty"></div>
+    </div>
+    <div class="move-status">
+      <div class="move-label">CURRENT ACTION</div>
+      <div class="move-value" id="move-display">— IDLE —</div>
+    </div>
+    <div class="speed-control">
+      <div class="speed-label">SPEED</div>
+      <input type="range" class="speed-slider" id="speed-slider" min="1" max="100" value="70">
+      <div class="speed-val"><span id="speed-val">70</span>%</div>
+    </div>
+    <div class="api-flash" id="api-flash"></div>
+  </section>
+
+  <aside class="right-panel panel">
+    <div class="panel-label">// NETWORK</div>
+    <div class="net-block">
+      <div class="net-row"><span class="net-key">LATENCY</span>   <span class="net-val" id="latency-val">—</span></div>
+      <div class="net-row"><span class="net-key">ESP32 RSSI</span><span class="net-val" id="rssi-val">—</span></div>
+      <div class="net-row"><span class="net-key">LAST CMD</span>  <span class="net-val" id="last-cmd-val">—</span></div>
+      <div class="net-row"><span class="net-key">REQUESTS</span>  <span class="net-val" id="req-ok-val">0</span></div>
+      <div class="net-row"><span class="net-key">ERRORS</span>    <span class="net-val err" id="req-err-val">0</span></div>
+    </div>
+    <div class="log-block panel">
+      <div class="panel-label">// EVENT LOG</div>
+      <div class="log-content" id="log"></div>
+    </div>
+  </aside>
+
+  <div class="bottom-bar">
+    <span><div class="dot online" style="width:5px;height:5px;animation:none"></div> WASD / ARROWS / SPACE</span>
+    <span>AUTO-STOP: 500ms after key release</span>
+    <span>SESSION: <span id="uptime">00:00:00</span></span>
+  </div>
+</main>
+
+<script>
+let robotIP = '192.168.1.100';
+let connected = false;
+let reqOk = 0, reqErr = 0, cmdCount = 0;
+let currentDir = null;
+let velocity = 0, distance = 0;
+let sessionStart = Date.now();
+let pressedKeys = new Set();
+let pingTimer = null, flashTimer = null;
+
+const connDot = document.getElementById('conn-dot');
+const connLbl = document.getElementById('conn-label');
+
+function addLog(msg, type='') {
+  const log = document.getElementById('log');
+  const el = document.createElement('div');
+  el.className = 'log-entry';
+  el.innerHTML = `<span class="log-time">${new Date().toTimeString().slice(0,8)}</span><span class="log-msg ${type}">${msg}</span>`;
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  if (log.children.length > 80) log.removeChild(log.firstChild);
+}
+
+function setConnected(state) {
+  connected = state;
+  connDot.className = 'dot ' + (state ? 'online' : 'offline');
+  connLbl.textContent = state ? 'ONLINE' : 'OFFLINE';
+  connLbl.style.color = state ? 'var(--accent3)' : 'var(--danger)';
+}
+
+function flashApi(msg, type) {
+  const el = document.getElementById('api-flash');
+  el.textContent = msg; el.className = 'api-flash ' + type;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { el.textContent=''; el.className='api-flash'; }, 2000);
+}
+
+function updateMoveDisplay(dir) {
+  const el = document.getElementById('move-display');
+  const labels = { forward:'MOVING FORWARD', backward:'REVERSING', left:'TURNING LEFT', right:'TURNING RIGHT', stop:'— STOPPED —' };
+  el.textContent = labels[dir] || '— IDLE —';
+  el.style.color = dir==='stop' ? 'var(--danger)' : 'var(--accent3)';
+  el.style.textShadow = dir==='stop' ? '0 0 10px var(--danger)' : '0 0 10px var(--accent3)';
+}
+
+function getRobotURL() {
+  robotIP = document.getElementById('ip-input').value.trim();
+  return `http://${robotIP}`;
+}
+
+async function sendCommand(dir) {
+  const speed = Math.round(parseInt(document.getElementById('speed-slider').value) / 100 * 255);
+  const t0 = Date.now();
+  try {
+    const res = await fetch(getRobotURL() + '/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dir, speed }),
+      signal: AbortSignal.timeout(1000)
+    });
+    const ms = Date.now() - t0;
+    const latEl = document.getElementById('latency-val');
+    latEl.textContent = ms + ' ms';
+    latEl.className = 'net-val' + (ms > 300 ? ' warn' : '');
+    if (res.ok) {
+      reqOk++;
+      document.getElementById('req-ok-val').textContent = reqOk;
+      document.getElementById('last-cmd-val').textContent = dir.toUpperCase();
+      cmdCount++;
+      document.getElementById('cmd-count').textContent = cmdCount;
+      setConnected(true);
+      flashApi(`✓ ${dir.toUpperCase()} — ${ms}ms`, 'ok');
+    } else { throw new Error(`HTTP ${res.status}`); }
+  } catch(e) {
+    reqErr++;
+    document.getElementById('req-err-val').textContent = reqErr;
+    setConnected(false);
+    flashApi(`✗ ${e.message}`, 'err');
+    addLog(`FAIL [${dir}]: ${e.message}`, 'err');
+  }
+}
+
+async function testConnection() {
+  connDot.className = 'dot checking'; connLbl.textContent = 'CHECKING...';
+  addLog('Pinging ' + getRobotURL(), '');
+  try {
+    const t0 = Date.now();
+    const res = await fetch(getRobotURL() + '/ping', { signal: AbortSignal.timeout(2000) });
+    const ms = Date.now() - t0;
+    if (res.ok) {
+      setConnected(true);
+      addLog(`Connected — ${ms}ms`, 'ok');
+      flashApi(`✓ Connected ${ms}ms`, 'ok');
+      clearInterval(pingTimer);
+      pingTimer = setInterval(pollStatus, 3000);
+    } else { throw new Error('Non-200'); }
+  } catch(e) {
+    setConnected(false);
+    addLog(`Failed: ${e.message}`, 'err');
+    flashApi('✗ Cannot reach robot', 'err');
+  }
+}
+
+async function pollStatus() {
+  if (!connected) return;
+  try {
+    const res = await fetch(getRobotURL() + '/status', { signal: AbortSignal.timeout(1500) });
+    const d = await res.json();
+    if (d.rssi !== undefined) document.getElementById('rssi-val').textContent = d.rssi + ' dBm';
+    if (d.uptime_ms !== undefined) document.getElementById('esp-uptime').textContent = d.uptime_ms.toLocaleString();
+  } catch(_) {}
+}
+
+const keyMap = { ArrowUp:'btn-fwd', KeyW:'btn-fwd', ArrowDown:'btn-bwd', KeyS:'btn-bwd', ArrowLeft:'btn-left', KeyA:'btn-left', ArrowRight:'btn-right', KeyD:'btn-right', Space:'btn-stop' };
+
+function activateBtn(btnId, dir) {
+  document.querySelectorAll('.dpad-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(btnId)?.classList.add('active');
+  currentDir = dir;
+  updateMoveDisplay(dir);
+  sendCommand(dir);
+  addLog('→ ' + dir.toUpperCase(), dir === 'stop' ? 'err' : 'ok');
+}
+
+function deactivateBtn() {
+  document.querySelectorAll('.dpad-btn').forEach(b => b.classList.remove('active'));
+  currentDir = null;
+  updateMoveDisplay('idle');
+  sendCommand('stop');
+}
+
+document.querySelectorAll('.dpad-btn:not(.empty)').forEach(btn => {
+  const dir = btn.dataset.dir;
+  btn.addEventListener('mousedown', e => { e.preventDefault(); activateBtn(btn.id, dir); });
+  btn.addEventListener('touchstart', e => { e.preventDefault(); activateBtn(btn.id, dir); });
+  if (dir !== 'stop') {
+    btn.addEventListener('mouseup',    () => deactivateBtn());
+    btn.addEventListener('touchend',   () => deactivateBtn());
+    btn.addEventListener('mouseleave', () => { if (currentDir === dir) deactivateBtn(); });
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (pressedKeys.has(e.code)) return;
+  pressedKeys.add(e.code);
+  const id = keyMap[e.code];
+  if (id) { e.preventDefault(); activateBtn(id, document.getElementById(id).dataset.dir); }
+});
+
+document.addEventListener('keyup', e => {
+  pressedKeys.delete(e.code);
+  const id = keyMap[e.code];
+  if (id) {
+    const dir = document.getElementById(id)?.dataset.dir;
+    if (dir !== 'stop') {
+      const mv = ['ArrowUp','KeyW','ArrowDown','KeyS','ArrowLeft','KeyA','ArrowRight','KeyD'];
+      if (!mv.some(k => pressedKeys.has(k))) deactivateBtn();
+    }
+  }
+});
+
+document.getElementById('speed-slider').addEventListener('input', function() {
+  document.getElementById('speed-val').textContent = this.value;
+  document.getElementById('mspeed-val').textContent = this.value;
+  document.getElementById('mspeed-bar').style.width = this.value + '%';
+});
+
+setInterval(() => {
+  const spd = parseInt(document.getElementById('speed-slider').value) / 100;
+  const moving = currentDir && currentDir !== 'stop';
+  const target = moving ? spd * 3.5 : 0;
+  velocity += (target - velocity) * 0.15;
+  if (Math.abs(velocity) < 0.01) velocity = 0;
+  document.getElementById('velocity-val').textContent = Math.abs(velocity).toFixed(1);
+  document.getElementById('vel-bar').style.width = Math.min(Math.abs(velocity) / 3.5 * 100, 100) + '%';
+  if (Math.abs(velocity) > 0.05) { distance += Math.abs(velocity) * 0.05; document.getElementById('dist-val').textContent = distance.toFixed(1); }
+}, 50);
+
+setInterval(() => {
+  document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8);
+  const s = Math.floor((Date.now() - sessionStart) / 1000);
+  document.getElementById('uptime').textContent = [Math.floor(s/3600), Math.floor((s%3600)/60), s%60].map(n=>String(n).padStart(2,'0')).join(':');
+}, 1000);
+
+setTimeout(() => addLog('DASHBOARD READY', 'ok'), 300);
+setTimeout(() => addLog('Enter ESP32 IP → click CONNECT', 'warn'), 700);
+setTimeout(() => addLog('Controls: WASD / Arrows / Space', ''), 1100);
+</script>
+</body>
+</html>
